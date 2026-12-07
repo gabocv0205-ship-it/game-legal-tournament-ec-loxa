@@ -1,10 +1,13 @@
 "use client";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useId, useRef } from "react";
 import { supabase } from "@/lib/supabase";
 import { getSuspendedPlayerIdsForMatch, normalizeTournamentConfig } from "@/lib/tournamentEngine";
 import { clearActiveTournament, getAccessibleTournament } from "@/lib/tenantAccess";
+import { subscribeToTournamentDashboard } from "@/lib/tournamentRealtime";
 
 export function useTournamentData() {
+  const subscriberId = useId();
+  const subscriptionGeneration = useRef(0);
   const [data, setData] = useState({
     players: [] as any[],
     teams: [] as any[],
@@ -124,28 +127,38 @@ export function useTournamentData() {
   }, []);
 
   useEffect(() => {
-    fetchData();
-    window.addEventListener("tournamentChanged", fetchData);
-    const activeId = localStorage.getItem("activeTournamentId");
+    let watchedId: string | null | undefined;
+    let unsubscribe: (() => void) | undefined;
     let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+    let mounted = true;
     const scheduleRefresh = () => {
+      if (!mounted) return;
       if (refreshTimer) clearTimeout(refreshTimer);
       refreshTimer = setTimeout(fetchData, 350);
     };
-    const channel = activeId ? supabase.channel(`tournament-dashboard-${activeId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "teams", filter: `tournament_id=eq.${activeId}` }, scheduleRefresh)
-      .on("postgres_changes", { event: "*", schema: "public", table: "players", filter: `tournament_id=eq.${activeId}` }, scheduleRefresh)
-      .on("postgres_changes", { event: "*", schema: "public", table: "matches", filter: `tournament_id=eq.${activeId}` }, scheduleRefresh)
-      .on("postgres_changes", { event: "*", schema: "public", table: "financial_ledger", filter: `tournament_id=eq.${activeId}` }, scheduleRefresh)
-      // match_events belongs to a match; RLS limits events to the active user's scope.
-      .on("postgres_changes", { event: "*", schema: "public", table: "match_events" }, scheduleRefresh)
-      .subscribe() : null;
-    return () => {
-      window.removeEventListener("tournamentChanged", fetchData);
-      if (refreshTimer) clearTimeout(refreshTimer);
-      if (channel) void supabase.removeChannel(channel);
+    const syncTournament = () => {
+      const activeId = localStorage.getItem("activeTournamentId");
+      if (activeId !== watchedId) {
+        unsubscribe?.();
+        if (refreshTimer) clearTimeout(refreshTimer);
+        watchedId = activeId;
+        // Layout and page mount this hook together. Each subscription must own
+        // its topic, including when cleanup of a previous channel is still pending.
+        unsubscribe = activeId ? subscribeToTournamentDashboard(
+          supabase, activeId, `${subscriberId}-${++subscriptionGeneration.current}`, scheduleRefresh,
+        ) : undefined;
+      }
+      void fetchData();
     };
-  }, [fetchData]);
+    window.addEventListener("tournamentChanged", syncTournament);
+    syncTournament();
+    return () => {
+      mounted = false;
+      window.removeEventListener("tournamentChanged", syncTournament);
+      if (refreshTimer) clearTimeout(refreshTimer);
+      unsubscribe?.();
+    };
+  }, [fetchData, subscriberId]);
 
   return { ...data, refetch: fetchData };
 }

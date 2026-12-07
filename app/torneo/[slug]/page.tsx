@@ -150,7 +150,10 @@ export default function PortalTorneoDinamico() {
   const isFinalized = ["finished", "archived", "deleted"].includes(String(torneoActual?.status || "active"));
   const isArchived = isFinalized;
   const reglamentoUrl = getTournamentRulesUrl(torneoActual);
-  const partidoDestacado = partidos.find(partido => partido.status !== 'finished' && partido.match_date) || partidos[0];
+  const proximoPartido = partidos.find(partido => partido.status !== 'finished' && partido.match_date && new Date(partido.match_date).getTime() >= Date.now());
+  const ultimoResultado = [...partidos].reverse().find(partido => partido.status === 'finished');
+  const partidoDestacado = proximoPartido || ultimoResultado || partidos[0];
+  const tituloPartidoDestacado = proximoPartido ? 'Próximo partido' : ultimoResultado ? 'Último resultado' : 'Partido programado';
   const finalizadosFinal = partidos.filter(partido => partido.status === "finished" && (partido.stage === "Final" || partido.stage === "Final (Vuelta)"));
   const finalBase = finalizadosFinal[0];
   const resultadoFinal = finalBase ? finalizadosFinal.reduce((result, match) => {
@@ -347,7 +350,7 @@ export default function PortalTorneoDinamico() {
             <div className="match-spotlight reveal">
               <div className="match-spotlight-content">
                 <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--gold)', fontSize: '11px', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '2px' }}>
-                  <span>Próximo partido</span><span>{partidoDestacado.stage}</span>
+                  <span>{tituloPartidoDestacado}</span><span>{partidoDestacado.stage}</span>
                 </div>
                 {torneoActual?.poster_url && <div style={{ height: '130px', margin: '18px 0', borderRadius: '14px', backgroundImage: `linear-gradient(rgba(0,0,0,.15),rgba(0,0,0,.7)),url("${torneoActual.poster_url}")`, backgroundSize: 'cover', backgroundPosition: 'center' }} />}
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', gap: '15px', alignItems: 'center', textAlign: 'center', marginTop: '22px' }}>
@@ -356,7 +359,7 @@ export default function PortalTorneoDinamico() {
                   <div>{partidoDestacado.away?.shield_url ? <Image src={partidoDestacado.away.shield_url} alt="" width={76} height={76} unoptimized className="team-shield" /> : null}<p style={{ fontWeight: 900, textTransform: 'uppercase', marginTop: '8px' }}>{partidoDestacado.away?.name}</p></div>
                 </div>
                 <div style={{ marginTop: '22px', background: 'rgba(255,255,255,.04)', borderRadius: '12px', padding: '12px', textAlign: 'center', color: 'var(--gray)', fontSize: '12px', fontWeight: 'bold', textTransform: 'uppercase' }}>
-                  {partidoDestacado.match_date ? new Date(partidoDestacado.match_date).toLocaleString('es-EC', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : 'Horario por confirmar'} · {partidoDestacado.court || 'Cancha por confirmar'}
+                  {partidoDestacado.match_date ? new Date(partidoDestacado.match_date).toLocaleString('es-EC', { timeZone: 'America/Guayaquil', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : 'Horario por confirmar'} · {partidoDestacado.court_name || partidoDestacado.court || 'Cancha por confirmar'}
                 </div>
               </div>
             </div>

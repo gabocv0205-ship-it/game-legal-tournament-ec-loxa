@@ -248,7 +248,7 @@ export default function GestorTorneos() {
       )}
 
       {torneosVisibles.length === 0 ? (
-        <EmptyState icon={<Icon path={Icons.trophy} size={34} />} title="Aún no tienes torneos creados." description="Haz clic en Nuevo Torneo para empezar tu gestión." />
+        <EmptyState icon={<Icon path={Icons.trophy} size={34} />} title={torneos.length ? "No hay torneos en la lista principal." : "Aún no tienes torneos creados."} description={torneos.length ? "Activa Mostrar torneos archivados para consultar su historial." : "Haz clic en Nuevo Torneo para empezar tu gestión."} />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {torneosVisibles.map(t => {

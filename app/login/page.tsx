@@ -1,13 +1,7 @@
 "use client";
 import { useState } from 'react';
-import { createClient } from '@supabase/supabase-js';
+import { supabase } from '@/lib/supabase';
 import { Shield, Lock, Mail, AlertCircle } from 'lucide-react';
-
-// El cliente directo que SÍ te dejó entrar
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-);
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
