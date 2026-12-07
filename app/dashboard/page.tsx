@@ -57,7 +57,7 @@ export default function DashboardInicio() {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) return;
       const { data: profile } = await supabase.from("profiles").select("role").eq("id", session.user.id).single();
-      const query = supabase.from("tournaments").select("id, name").order("created_at", { ascending: false });
+      const query = supabase.from("tournaments").select("id, name").not("status", "in", "(deleted,archived)").order("created_at", { ascending: false });
       const { data } = profile?.role === "superadmin" ? await query : await query.eq("user_id", session.user.id);
       setMisTorneos(data || []);
     };

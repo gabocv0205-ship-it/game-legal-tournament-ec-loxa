@@ -35,6 +35,7 @@ export default function GestorTorneos() {
   const [torneos, setTorneos] = useState<any[]>([]);
   const [perfil, setPerfil] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [mostrarArchivados, setMostrarArchivados] = useState(false);
 
   // Estados del Modal de Creación
   const [mostrarModal, setMostrarModal] = useState(false);
@@ -157,7 +158,7 @@ export default function GestorTorneos() {
 
   // NUEVA FUNCIÓN: Soft Delete (Borrado Lógico)
   const eliminarTorneo = async (id: string, nombre: string) => {
-    if (!window.confirm(`¡ATENCIÓN! ¿Deseas ELIMINAR el torneo "${nombre}"?\n\nEsta acción lo ocultará de tu panel para liberar espacio en tu plan, pero los datos se conservarán internamente por seguridad referencial.`)) return;
+    if (!window.confirm(`¿Deseas archivar el torneo "${nombre}"?\n\nSe ocultará de la lista principal. Sus equipos, resultados y movimientos financieros se conservarán en el historial.`)) return;
     setLoading(true);
     try {
       const response = await fetch(`/api/tournaments/${encodeURIComponent(id)}/archive`, {
@@ -166,7 +167,9 @@ export default function GestorTorneos() {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "No se pudo archivar el torneo.");
-      setTorneos(current => current.filter(torneo => torneo.id !== id));
+      setTorneos(current => result.tournament?.status === "archived"
+        ? current.map(torneo => torneo.id === id ? { ...torneo, status: "archived" } : torneo)
+        : current.filter(torneo => torneo.id !== id));
       if (localStorage.getItem("activeTournamentId") === id) {
         localStorage.removeItem("activeTournamentId");
         localStorage.removeItem("activeTournamentName");
@@ -212,6 +215,7 @@ export default function GestorTorneos() {
 
   // El límite ahora evalúa solo los torneos que no han sido eliminados lógicamente
   const limiteAlcanzado = perfil?.role !== 'superadmin' && torneos.length >= (perfil?.max_tournaments || 1);
+  const torneosVisibles = torneos.filter(torneo => mostrarArchivados || torneo.status !== "archived");
 
   return (
     <AnimatedPage className="space-y-8 max-w-7xl mx-auto">
@@ -236,11 +240,18 @@ export default function GestorTorneos() {
         </motion.button>
       </PremiumCard>
 
-      {torneos.length === 0 ? (
+      {torneos.some(torneo => torneo.status === "archived") && (
+        <label className="flex items-center gap-2 text-sm text-[var(--admin-muted)]">
+          <input type="checkbox" checked={mostrarArchivados} onChange={event => setMostrarArchivados(event.target.checked)} className="h-4 w-4 accent-[#D4A017]" />
+          Mostrar torneos archivados
+        </label>
+      )}
+
+      {torneosVisibles.length === 0 ? (
         <EmptyState icon={<Icon path={Icons.trophy} size={34} />} title="Aún no tienes torneos creados." description="Haz clic en Nuevo Torneo para empezar tu gestión." />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {torneos.map(t => {
+          {torneosVisibles.map(t => {
             // Evaluador de Insignias Dinámicas
             const isFinished = t.status === 'finished';
             const isArchived = t.status === 'archived';
@@ -264,7 +275,7 @@ export default function GestorTorneos() {
                   )}
                   {!isDemo && <button
                     onClick={() => eliminarTorneo(t.id, t.name)} 
-                    title="Eliminar Torneo" 
+                    title="Archivar Torneo"
                     className="w-8 h-8 bg-[#1C1C1C] border border-[#2E2E2E] rounded-full flex items-center justify-center text-red-500 hover:bg-red-500 hover:text-white transition-all shadow-lg"
                   >
                     <Icon path={Icons.trash} size={14} />

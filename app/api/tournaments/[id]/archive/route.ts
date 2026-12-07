@@ -40,15 +40,26 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     return NextResponse.json({ error: "El torneo ya estaba archivado." }, { status: 409 });
   }
 
-  const { data: archived, error: archiveError } = await admin
+  let { data: archived, error: archiveError } = await admin
     .from("tournaments")
     .update({ status: "deleted" })
     .eq("id", id)
     .select("id, name, status")
     .single();
 
+  // Older installations allow "archived", but not the newer soft-delete status.
+  // Do not delete related sporting or financial records to work around that check.
+  if (archiveError?.code === "23514" && archiveError.message.includes("tournaments_status_check")) {
+    ({ data: archived, error: archiveError } = await admin
+      .from("tournaments")
+      .update({ status: "archived" })
+      .eq("id", id)
+      .select("id, name, status")
+      .single());
+  }
+
   if (archiveError) {
-    console.error("Unable to archive tournament", archiveError);
+    console.error("Unable to archive tournament", { code: archiveError.code, message: archiveError.message });
     return NextResponse.json({ error: "No se pudo archivar el torneo. No se modificó ningún dato deportivo." }, { status: 500 });
   }
 

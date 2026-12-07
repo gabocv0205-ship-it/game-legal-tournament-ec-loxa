@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabase";
 import Link from 'next/link'; 
 import { calculateStandings, normalizeTournamentConfig } from '@/lib/tournamentEngine';
 import { SponsorMarquee } from "@/components/SponsorMarquee";
+import { getTournamentRulesUrl } from "@/lib/demoTournament";
 
 export default function PortalTorneoDinamico() {
   const router = useRouter();
@@ -148,6 +149,7 @@ export default function PortalTorneoDinamico() {
   // Bandera para detectar si el torneo fue purgado/archivado por el sistema automatizado
   const isFinalized = ["finished", "archived", "deleted"].includes(String(torneoActual?.status || "active"));
   const isArchived = isFinalized;
+  const reglamentoUrl = getTournamentRulesUrl(torneoActual);
   const partidoDestacado = partidos.find(partido => partido.status !== 'finished' && partido.match_date) || partidos[0];
   const finalizadosFinal = partidos.filter(partido => partido.status === "finished" && (partido.stage === "Final" || partido.stage === "Final (Vuelta)"));
   const finalBase = finalizadosFinal[0];
@@ -424,8 +426,8 @@ export default function PortalTorneoDinamico() {
                 <p className="text-gray-400 max-w-xl text-center text-sm">
                   Este torneo ha finalizado exitosamente y sus registros operativos han sido purgados para optimizar el ecosistema. La gloria pertenece ahora a la historia deportiva.
                 </p>
-                {torneoActual?.rules_url && (
-                  <a href={torneoActual.rules_url} target="_blank" rel="noopener noreferrer" className="mt-8 text-xs font-bold text-gray-500 hover:text-white transition-colors border border-gray-700 px-4 py-2 rounded-full">
+                {reglamentoUrl && (
+                  <a href={reglamentoUrl} target="_blank" rel="noopener noreferrer" className="mt-8 text-xs font-bold text-gray-500 hover:text-white transition-colors border border-gray-700 px-4 py-2 rounded-full">
                     <i className="fa fa-file-pdf"></i> Ver Reglamento Histórico
                   </a>
                 )}
@@ -657,10 +659,10 @@ export default function PortalTorneoDinamico() {
                     <div className="p-16 text-center animate-in fade-in duration-500">
                       <div className="text-6xl text-[#D4A017] mb-6"><i className="fa fa-gavel drop-shadow-[0_0_15px_rgba(212,160,23,0.3)]"></i></div>
                       <h3 className="text-white text-2xl font-black uppercase tracking-wide mb-4">Reglamento Oficial del Torneo</h3>
-                      {torneoActual?.rules_url ? (
+                      {reglamentoUrl ? (
                         <>
                           <p className="text-gray-400 max-w-lg mx-auto mb-8">Descarga o visualiza el documento oficial en formato PDF para conocer las normas de competición y lineamientos disciplinarios.</p>
-                          <a href={torneoActual.rules_url} target="_blank" rel="noopener noreferrer" className="bg-gradient-to-r from-[#D4A017] to-yellow-600 text-black px-8 py-4 rounded-xl font-black uppercase tracking-widest hover:scale-105 transition-transform inline-flex items-center gap-3 cursor-none">
+                          <a href={reglamentoUrl} target="_blank" rel="noopener noreferrer" className="bg-gradient-to-r from-[#D4A017] to-yellow-600 text-black px-8 py-4 rounded-xl font-black uppercase tracking-widest hover:scale-105 transition-transform inline-flex items-center gap-3 cursor-none">
                             <i className="fa fa-file-pdf text-xl"></i> Ver Documento
                           </a>
                         </>

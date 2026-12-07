@@ -3,6 +3,7 @@ import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { clearActiveTournament, getAccessibleTournament } from "@/lib/tenantAccess";
+import { getTournamentRulesUrl } from "@/lib/demoTournament";
 
 export default function ConfiguracionPage() {
   const router = useRouter();
@@ -109,7 +110,7 @@ export default function ConfiguracionPage() {
         setPremio1(data.prize_first || "");
         setPremio2(data.prize_second || "");
         setPremio3(data.prize_third || "");
-        setReglamentoUrl(data.rules_url || "");
+        setReglamentoUrl(getTournamentRulesUrl(data));
         
         // Cargar valores financieros (si existen, o dejar los por defecto)
         if (data.registration_fee) setCostoInscripcion(data.registration_fee.toString());
