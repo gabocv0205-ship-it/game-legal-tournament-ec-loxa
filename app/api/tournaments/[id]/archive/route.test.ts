@@ -83,6 +83,17 @@ describe("tournament archive", () => {
     spy.mockRestore();
   });
 
+  it("reports the required migration when both archive states are rejected", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const error = { code: "23514", message: 'violates check constraint "tournaments_status_check"' };
+    updates = [{ data: null, error }, { data: null, error }];
+    const response = await archive();
+    expect(response.status).toBe(409);
+    expect((await response.json()).code).toBe("TOURNAMENT_STATUS_MIGRATION_REQUIRED");
+    expect(update.mock.calls).toEqual([[{ status: "deleted" }], [{ status: "archived" }]]);
+    spy.mockRestore();
+  });
+
   it("does not write to missing or already deleted tournaments", async () => {
     tournamentResult = null;
     expect((await archive()).status).toBe(404);

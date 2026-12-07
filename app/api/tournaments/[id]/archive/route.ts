@@ -60,6 +60,12 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
 
   if (archiveError) {
     console.error("Unable to archive tournament", { code: archiveError.code, message: archiveError.message });
+    if (archiveError.code === "23514" && archiveError.message.includes("tournaments_status_check")) {
+      return NextResponse.json({
+        code: "TOURNAMENT_STATUS_MIGRATION_REQUIRED",
+        error: "La base de datos todavía no admite el archivado. El administrador debe ejecutar la actualización allow_tournament_archival_statuses.sql en Supabase. El torneo se conserva sin cambios.",
+      }, { status: 409 });
+    }
     return NextResponse.json({ error: "No se pudo archivar el torneo. No se modificó ningún dato deportivo." }, { status: 500 });
   }
 

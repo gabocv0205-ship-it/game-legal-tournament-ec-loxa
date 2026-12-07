@@ -5,9 +5,10 @@
 1. Crear un backup manual en Supabase antes de aplicar cambios.
 2. Ejecutar `supabase/saas_setup.sql`.
 3. Ejecutar `supabase/production_hardening.sql`.
-4. Ejecutar `supabase/verify_production_hardening.sql` y conservar el resultado.
-5. Ejecutar `npm test`, `npm run lint` y `npm run build`.
-6. Validar con dos usuarios de organizaciones diferentes que no puedan consultar ni modificar datos ajenos.
+4. Ejecutar `supabase/allow_tournament_archival_statuses.sql` para admitir el archivado logico sin eliminar historiales.
+5. Ejecutar `supabase/verify_production_hardening.sql` y conservar el resultado.
+6. Ejecutar `npm test`, `npm run lint` y `npm run build`.
+7. Validar con dos usuarios de organizaciones diferentes que no puedan consultar ni modificar datos ajenos.
 
 ## Prueba de restauracion de backup
 
