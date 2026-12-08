@@ -31,7 +31,7 @@ export async function POST(request: Request) {
       const mammoth: any = await import("mammoth");
       text = (await mammoth.extractRawText({ buffer })).value;
     } else if (extension === "pdf" && buffer.subarray(0, 5).toString() === "%PDF-") {
-      const pdfParse: any = (await import("pdf-parse")).default;
+      const pdfParse: any = (await import("pdf-parse/lib/pdf-parse.js")).default;
       text = (await pdfParse(buffer)).text;
     } else return NextResponse.json({ error: "Usa la ficha oficial en formato Word (.docx) o PDF digital" }, { status: 400 });
     const roster = parseRosterText(text);

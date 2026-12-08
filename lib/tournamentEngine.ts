@@ -355,6 +355,7 @@ export function scheduleFixtures(fixtures: any[], day: string, startTime: string
 }
 
 const baseStage = (stage: string) => String(stage || "").replace(/\s+\(Vuelta\)$/i, "");
+export const isGroupStageMatch = (match: { stage?: string }) => baseStage(match.stage || "") === "Fase de Grupos";
 
 export function validateManualMatch(candidate: any, matches: any[], durationMinutes: number, options: { maxLegs?: number; ignoreMatchId?: string } = {}) {
   const start = new Date(candidate.match_date).getTime();
@@ -377,7 +378,6 @@ export function validateManualMatch(candidate: any, matches: any[], durationMinu
   }
   for (const match of matches) {
     if (options.ignoreMatchId && match.id === options.ignoreMatchId) continue;
-    if (match.status === "finished") continue;
     const existingPair = [match.home_team_id, match.away_team_id].sort().join(":");
     if (!match.match_date) continue;
     const existingStart = new Date(match.match_date).getTime();

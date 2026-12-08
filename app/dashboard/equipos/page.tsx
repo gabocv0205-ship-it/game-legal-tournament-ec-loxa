@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from "react";
 import NextImage from "next/image";
 import { supabase } from "@/lib/supabase";
+import { playerEligibilityLabel } from "@/lib/playerEligibility";
 import { clearActiveTournament, getAccessibleTournament } from "@/lib/tenantAccess";
 import { exportTeamPlayerCardsPdf, exportTeamPlayerCardsZip, exportTeamPlayersPdf, type TeamPlayerCardRow } from "@/lib/exportUtils";
 
@@ -327,7 +328,8 @@ export default function EquiposPage() {
   };
 
   const estadoJugador = (jugador: any) => {
-    const raw = String(jugador.status || jugador.estado || "").toLowerCase();
+    const raw = String(jugador.eligibility_status || jugador.status || jugador.estado || "").toLowerCase();
+    if (jugador.eligibility_status) return playerEligibilityLabel(jugador);
     if (jugador.suspended || jugador.is_suspended || raw.includes("suspend")) return "Suspendido";
     if (jugador.expelled || jugador.is_expelled || raw.includes("expuls")) return "Expulsado";
     if (raw.includes("no habil") || raw.includes("inhabil") || raw.includes("inactive") || raw.includes("inactivo")) return "No habilitado";
@@ -441,9 +443,9 @@ export default function EquiposPage() {
         options: opcionesCarnets,
       };
       if (formatoCarnets === "zip") {
-        exportTeamPlayerCardsZip(report, `carnets-${safeTeamName || "equipo"}.zip`);
+        await exportTeamPlayerCardsZip(report, `carnets-${safeTeamName || "equipo"}.zip`);
       } else {
-        exportTeamPlayerCardsPdf(report, `carnets-${safeTeamName || "equipo"}.pdf`);
+        await exportTeamPlayerCardsPdf(report, `carnets-${safeTeamName || "equipo"}.pdf`);
       }
     } catch (error: any) {
       alert("No se pudieron generar los carnets: " + (error.message || "Intenta nuevamente."));

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { supabase } from "@/lib/supabase";
 import { AnimatedPage, EmptyState, LoadingState, PremiumCard } from "@/components/premium-ui";
+import { isShowcaseTournament } from "@/lib/demoTournament";
 
 const Icon = ({ path, size = 20, className = "" }: any) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d={path} /></svg>
@@ -36,6 +37,7 @@ export default function GestorTorneos() {
   const [perfil, setPerfil] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [mostrarArchivados, setMostrarArchivados] = useState(false);
+  const [completandoDemo, setCompletandoDemo] = useState(false);
 
   // Estados del Modal de Creación
   const [mostrarModal, setMostrarModal] = useState(false);
@@ -186,16 +188,8 @@ export default function GestorTorneos() {
   const administrarTorneo = async (torneo: any) => {
     const torneoId = torneo.id;
     const torneoNombre = torneo.name;
-    let configurado = Boolean(torneo.configuration_completed);
+    const configurado = Boolean(torneo.configuration_completed);
     try {
-      // La demo es el entorno comercial permanente del propietario: al abrirla
-      // se reactiva sin borrar resultados, finanzas ni configuracion.
-      if (perfil?.role === 'superadmin' && esTorneoDemo(torneo) && torneo.status !== 'active') {
-        const { error } = await supabase.from('tournaments').update({ status: 'active' }).eq('id', torneoId);
-        if (error) throw error;
-        setTorneos(current => current.map(item => item.id === torneoId ? { ...item, status: 'active' } : item));
-        configurado = Boolean(torneo.configuration_completed);
-      }
       localStorage.setItem('activeTournamentId', torneoId);
       localStorage.setItem('activeTournamentName', torneoNombre);
       window.dispatchEvent(new Event('tournamentChanged'));
@@ -203,6 +197,20 @@ export default function GestorTorneos() {
     } catch (error: any) {
       alert(`No se pudo abrir el torneo de demostracion: ${error.message || 'verifica sus permisos.'}`);
     }
+  };
+
+  const completarDemo = async () => {
+    if (!window.confirm("¿Completar CHAMPIONS LOXA 2026 con resultados ficticios hasta la final? Se conservarán los resultados cerrados y no se modificarán torneos de clientes.")) return;
+    setCompletandoDemo(true);
+    try {
+      const response = await fetch("/api/demo/complete-season", { method: "POST", credentials: "include" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "No se pudo completar la demo.");
+      alert(`Demo guardada: ${result.summary.matches} partidos, ${result.summary.matchdays} jornadas. Campeón: ${result.summary.champion}. Goleador: ${result.summary.topScorer}.`);
+      await cargarDatos();
+      window.dispatchEvent(new Event("tournamentChanged"));
+    } catch (error) { alert(error instanceof Error ? error.message : "No se pudo completar la demo."); }
+    finally { setCompletandoDemo(false); }
   };
 
   const verPortalPublico = (slug: string) => {
@@ -313,6 +321,11 @@ export default function GestorTorneos() {
                   </div>
                 </div>
 
+                {perfil?.role === "superadmin" && isShowcaseTournament(t) && (
+                  <button type="button" onClick={completarDemo} disabled={completandoDemo} className="relative z-10 mb-3 inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-emerald-500/40 px-3 py-2 text-xs font-bold text-emerald-600 disabled:opacity-50">
+                    <Icon path={Icons.check} size={16} />{completandoDemo ? "Completando temporada..." : "Completar demo"}
+                  </button>
+                )}
                 <div className="relative z-10 flex gap-3 mt-auto pt-4 border-t border-[#2E2E2E]">
                   <button 
                     onClick={() => void administrarTorneo(t)}

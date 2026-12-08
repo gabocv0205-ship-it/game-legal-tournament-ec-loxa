@@ -2,7 +2,10 @@
 import React, { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import { supabase } from "@/lib/supabase";
-import { calculateStandings, getSuspensionInfoForMatch, normalizeTournamentConfig } from "@/lib/tournamentEngine";
+import { calculateStandings, getSuspensionInfoForMatch, isGroupStageMatch, normalizeTournamentConfig } from "@/lib/tournamentEngine";
+import { calculateTournamentHonors } from "@/lib/tournamentHonors";
+import { TournamentHonors } from "@/components/TournamentHonors";
+import { isShowcaseTournament } from "@/lib/demoTournament";
 import { capturePoster, downloadPosterCanvas } from "@/lib/posterExport";
 import { clearActiveTournament, getAccessibleTournament } from "@/lib/tenantAccess";
 
@@ -14,6 +17,8 @@ export default function EstadisticasPage() {
   const [sanciones, setSanciones] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [llaves, setLlaves] = useState<any[]>([]);
+  const [honors, setHonors] = useState<ReturnType<typeof calculateTournamentHonors> | null>(null);
+  const [isDemo, setIsDemo] = useState(false);
   const [exportando, setExportando] = useState(false);
   const [nombreTorneo, setNombreTorneo] = useState("Torneo Oficial");
   const [fondoPosterUrl, setFondoPosterUrl] = useState("");
@@ -51,6 +56,7 @@ export default function EstadisticasPage() {
       }
       
       setTorneoId(activeId);
+      setIsDemo(isShowcaseTournament(tournament));
       const rules = normalizeTournamentConfig(tournament || {});
       setNombreTorneo(tournament?.name || "Torneo Oficial");
       setFondoPosterUrl(tournament?.match_poster_background_url || "");
@@ -75,7 +81,7 @@ export default function EstadisticasPage() {
         .eq("tournament_id", activeId)
         .neq("stage", "Fase de Grupos")
         .order("match_date", { ascending: true });
-      setLlaves(knockoutMatches || []);
+      setLlaves((knockoutMatches || []).filter(match => !isGroupStageMatch(match)));
 
       // 4. Obtener Eventos (Goles y Tarjetas)
       const matchIds = matches?.map(m => m.id) || [];
@@ -120,7 +126,10 @@ export default function EstadisticasPage() {
         }
       });
 
-      const groupMatches = (matches || []).filter(match => match.stage === "Fase de Grupos");
+      const { data: roster } = await supabase.from("players").select("id, full_name, team_id").eq("tournament_id", activeId);
+      const finishedById = new Map((matches || []).map(match => [match.id, match]));
+      setHonors(calculateTournamentHonors(teams || [], roster || [], (allMatches || []).map(match => finishedById.get(match.id) || match), events, rules));
+      const groupMatches = (matches || []).filter(isGroupStageMatch);
       const groupMatchIds = new Set(groupMatches.map(match => match.id));
       const groupEvents = events.filter(event => groupMatchIds.has(event.match_id));
       const groups = calculateStandings(teams || [], groupMatches, groupEvents, rules);
@@ -272,6 +281,7 @@ export default function EstadisticasPage() {
 
   return (
     <div className="space-y-8">
+      <TournamentHonors honors={honors} demo={isDemo} />
       
       {/* HEADER Y ALERTAS */}
       <div className="border-b border-[#2E2E2E] pb-4">

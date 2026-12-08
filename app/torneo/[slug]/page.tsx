@@ -4,9 +4,11 @@ import Image from 'next/image';
 import { useRouter, useParams } from 'next/navigation';
 import { supabase } from "@/lib/supabase";
 import Link from 'next/link'; 
-import { calculateStandings, normalizeTournamentConfig } from '@/lib/tournamentEngine';
+import { calculateStandings, isGroupStageMatch, normalizeTournamentConfig } from '@/lib/tournamentEngine';
 import { SponsorMarquee } from "@/components/SponsorMarquee";
-import { getTournamentRulesUrl } from "@/lib/demoTournament";
+import { getTournamentRulesUrl, isShowcaseTournament } from "@/lib/demoTournament";
+import { TournamentHonors } from "@/components/TournamentHonors";
+import type { calculateTournamentHonors } from "@/lib/tournamentHonors";
 
 export default function PortalTorneoDinamico() {
   const router = useRouter();
@@ -18,6 +20,7 @@ export default function PortalTorneoDinamico() {
   const [equipos, setEquipos] = useState<any[]>([]);
   const [partidos, setPartidos] = useState<any[]>([]);
   const [goleadores, setGoleadores] = useState<any[]>([]);
+  const [honors, setHonors] = useState<ReturnType<typeof calculateTournamentHonors> | null>(null);
   const [redesSociales, setRedesSociales] = useState<Record<string, string>>({});
   const [visitas, setVisitas] = useState(0);
   const [activeTab, setActiveTab] = useState("posiciones");
@@ -64,13 +67,16 @@ export default function PortalTorneoDinamico() {
         
         setPartidos(matches || []);
 
-        const groupMatches = (matches || []).filter(m => m.status === 'finished' && m.stage === 'Fase de Grupos');
+        const groupMatches = (matches || []).filter(m => m.status === 'finished' && isGroupStageMatch(m));
         const standings = calculateStandings(teams || [], groupMatches, [], normalizeTournamentConfig(tourney));
         setTabla(Object.values(standings).flat());
 
-        const scorersResponse = await fetch(`/api/public/tournaments/${encodeURIComponent(String(slug))}/scorers`, { cache: "no-store" });
-        const scorersData = await scorersResponse.json();
-        setGoleadores(scorersResponse.ok ? scorersData.scorers || [] : []);
+        const honorsResponse = await fetch(`/api/public/tournaments/${encodeURIComponent(String(slug))}/honors`, { cache: "no-store" }).catch(() => null);
+        if (honorsResponse?.ok) {
+          const summary = (await honorsResponse.json()).honors;
+          setHonors(summary);
+          setGoleadores((summary?.scorers || []).slice(0, 10).map((player: any) => ({ ...player, goles: player.goals })));
+        }
       } catch (err) {
         console.error("Error cargando portal:", err);
         setErrorTorneo(true);
@@ -148,7 +154,7 @@ export default function PortalTorneoDinamico() {
 
   // Bandera para detectar si el torneo fue purgado/archivado por el sistema automatizado
   const isFinalized = ["finished", "archived", "deleted"].includes(String(torneoActual?.status || "active"));
-  const isArchived = isFinalized;
+  const isArchived = ["archived", "deleted"].includes(String(torneoActual?.status || "active"));
   const reglamentoUrl = getTournamentRulesUrl(torneoActual);
   const proximoPartido = partidos.find(partido => partido.status !== 'finished' && partido.match_date && new Date(partido.match_date).getTime() >= Date.now());
   const ultimoResultado = [...partidos].reverse().find(partido => partido.status === 'finished');
@@ -346,6 +352,7 @@ export default function PortalTorneoDinamico() {
               )}
             </div>
           </div>
+          {isShowcaseTournament(torneoActual) && <p className="mb-4 text-center text-xs font-bold uppercase text-[#D4A017]">Demostración · Datos ficticios</p>}
           {partidoDestacado && (
             <div className="match-spotlight reveal">
               <div className="match-spotlight-content">
@@ -389,7 +396,7 @@ export default function PortalTorneoDinamico() {
         <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
           
           <div className="reveal">
-            <div className="section-label">{isArchived ? 'Torneo Finalizado' : 'Estadísticas en vivo'}</div>
+            <div className="section-label">{isFinalized ? 'Resultados del torneo' : 'Estadísticas en vivo'}</div>
             <h2 style={{ fontSize: '40px', textTransform: 'uppercase', marginBottom: '10px' }}>
               {isArchived ? 'Archivo' : 'Datos'} <span className="text-gold">{isArchived ? 'Histórico' : 'Oficiales'}</span>
             </h2>
@@ -405,8 +412,8 @@ export default function PortalTorneoDinamico() {
                 <span className="text-xs border border-[#D4A017] text-[#D4A017] px-3 py-1 rounded-full font-bold">
                   <i className="fa fa-eye"></i> {visitas} Visitas
                 </span>
-                {isArchived ? (
-                  <span className="text-xs bg-gray-600 text-white px-3 py-1 rounded-full font-bold">Clausurado</span>
+                {isFinalized ? (
+                  <span className="text-xs bg-gray-600 text-white px-3 py-1 rounded-full font-bold">{isArchived ? "Archivado" : "Finalizado"}</span>
                 ) : (
                   <span className="text-xs bg-[#1B6B2F] text-white px-3 py-1 rounded-full font-bold">En curso</span>
                 )}
@@ -423,11 +430,11 @@ export default function PortalTorneoDinamico() {
                 </div>
                 <p className="text-[#D4A017] font-bold tracking-[0.3em] uppercase text-sm mb-4">Gran Campeón de la Temporada</p>
                 <h2 className="text-5xl md:text-7xl font-black text-white text-center tracking-tighter uppercase drop-shadow-[0_0_15px_rgba(255,255,255,0.2)]">
-                  {torneoActual?.champion_name || "Club Campeón"}
+                  {campeonHistorico?.name || "Sin campeón registrado"}
                 </h2>
                 <div className="w-full h-px bg-gradient-to-r from-transparent via-[#D4A017] to-transparent my-8"></div>
                 <p className="text-gray-400 max-w-xl text-center text-sm">
-                  Este torneo ha finalizado exitosamente y sus registros operativos han sido purgados para optimizar el ecosistema. La gloria pertenece ahora a la historia deportiva.
+                  Este torneo está archivado. Su historial deportivo y financiero se conserva; no se eliminan registros al archivarlo.
                 </p>
                 {reglamentoUrl && (
                   <a href={reglamentoUrl} target="_blank" rel="noopener noreferrer" className="mt-8 text-xs font-bold text-gray-500 hover:text-white transition-colors border border-gray-700 px-4 py-2 rounded-full">
@@ -629,7 +636,8 @@ export default function PortalTorneoDinamico() {
 
                   {/* PESTAÑA: PREMIOS */}
                   {activeTab === 'premios' && (
-                    <div className="p-10 max-w-2xl mx-auto animate-in fade-in duration-500">
+                    <div className="p-4 md:p-8 mx-auto animate-in fade-in duration-500">
+                      <div className="mb-8"><TournamentHonors honors={honors} demo={isShowcaseTournament(torneoActual)} theme="public" /></div>
                       <h3 className="text-[#D4A017] text-center text-xl font-black uppercase tracking-[0.2em] mb-8">Bolsa de Premios</h3>
                       <div className="flex flex-col gap-4">
                         <div className="bg-[#141414] border border-[#242424] p-6 rounded-2xl border-l-4 border-l-yellow-400 flex items-center gap-6 shadow-lg hover:-translate-y-1 transition-transform">

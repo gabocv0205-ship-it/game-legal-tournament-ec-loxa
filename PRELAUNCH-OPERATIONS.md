@@ -10,6 +10,16 @@
 6. Ejecutar `npm test`, `npm run lint` y `npm run build`.
 7. Validar con dos usuarios de organizaciones diferentes que no puedan consultar ni modificar datos ajenos.
 
+## Temporada comercial de demostracion
+
+1. Ejecutar `supabase/showcase_season_tools.sql`. Instala las funciones privadas y el rol por participacion; no genera resultados por si solo.
+2. Como superadmin, abrir Mis Torneos y usar Completar demo en CHAMPIONS LOXA 2026.
+3. Revisar el resumen y la vista publica: grupos de ida/vuelta segun formato, eliminatorias, final, goleadores y arqueros.
+4. Repetir Completar demo para comprobar que no duplica jugadores, partidos, eventos ni cargos.
+5. Nunca utilizar los scripts antiguos de reinicio para avanzar una temporada: esos scripts eliminan el calendario previo de la demo.
+
+La operacion nueva conserva resultados cerrados, comprueba la instantanea antes de guardar y revierte todos sus cambios si falla una validacion. No registra pagos ficticios ni toca otros torneos. Un arquero solo se clasifica con participaciones explicitamente marcadas como arquero; partidos con dos arqueros registrados en el mismo equipo no se atribuyen individualmente sin informacion suficiente.
+
 ## Prueba de restauracion de backup
 
 Esta prueba requiere acceso real al proyecto Supabase y no debe marcarse como completada hasta ejecutarla.

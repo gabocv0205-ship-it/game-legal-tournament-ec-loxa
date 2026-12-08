@@ -927,6 +927,19 @@ export default function PartidosPage() {
     return "J";
   };
 
+  const actualizarRolParticipacion = async (jugador: any, role: string) => {
+    if (!partidoActivo || partidoActivo.status === "finished" || isOffline) return;
+    const participation = eventos.find(event => event.event_type === "participacion" && event.player_id === jugador.id);
+    if (!participation || !["goalkeeper", "outfield"].includes(role)) return;
+    setLoading(true);
+    try {
+      const { error } = await supabase.from("match_events").update({ player_role: role }).eq("id", participation.id).eq("match_id", partidoActivo.id);
+      if (error) throw error;
+      await cargarEventos(partidoActivo.id);
+    } catch (error: any) { alert("No se pudo guardar la posición: " + error.message); }
+    finally { setLoading(false); }
+  };
+
   const etiquetaEvento = (tipo: string) => {
     if (tipo === "gol") return "Gol";
     if (tipo === "amarilla") return "Tarjeta amarilla";
@@ -1430,12 +1443,12 @@ export default function PartidosPage() {
                   ) : group.players.map(jugador => {
                     const marcado = participantesIds.has(jugador.id);
                     return (
+                      <div key={jugador.id} className="flex items-center gap-2">
                       <button
-                        key={jugador.id}
                         type="button"
                         onClick={() => alternarParticipacion(jugador)}
                         disabled={loading || partidoActivo.status === "finished"}
-                        className={`flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left transition-all ${marcado ? "border-emerald-500/70 bg-emerald-500/15 text-white" : "border-[#2E2E2E] bg-[#141414] text-white hover:border-[#D4A017]/50"} disabled:cursor-not-allowed disabled:opacity-70`}
+                        className={`min-w-0 flex-1 flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left transition-all ${marcado ? "border-emerald-500/70 bg-emerald-500/15 text-white" : "border-[#2E2E2E] bg-[#141414] text-white hover:border-[#D4A017]/50"} disabled:cursor-not-allowed disabled:opacity-70`}
                       >
                         <span className="min-w-0">
                           <span className="block break-words text-xs font-black uppercase">{jugador.full_name}</span>
@@ -1445,6 +1458,10 @@ export default function PartidosPage() {
                           {marcado ? "Jugo" : "No"}
                         </span>
                       </button>
+                      {marcado && <select aria-label={`Posición de ${jugador.full_name}`} value={eventos.find(event => event.event_type === "participacion" && event.player_id === jugador.id)?.player_role || ""} disabled={loading || isOffline || partidoActivo.status === "finished"} onChange={event => actualizarRolParticipacion(jugador, event.target.value)} className="w-24 shrink-0 rounded-lg border border-[var(--admin-border)] bg-[var(--admin-surface)] p-2 text-xs text-[var(--admin-text)]">
+                        <option value="" disabled>Posición</option><option value="outfield">Campo</option><option value="goalkeeper">Arquero</option>
+                      </select>}
+                      </div>
                     );
                   })}
                 </div>
