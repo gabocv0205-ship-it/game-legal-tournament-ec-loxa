@@ -152,7 +152,7 @@ export default function PortalTorneoDinamico() {
     );
   }
 
-  // Bandera para detectar si el torneo fue purgado/archivado por el sistema automatizado
+  // Finishing a tournament preserves its public results; only archival hides the live views.
   const isFinalized = ["finished", "archived", "deleted"].includes(String(torneoActual?.status || "active"));
   const isArchived = ["archived", "deleted"].includes(String(torneoActual?.status || "active"));
   const reglamentoUrl = getTournamentRulesUrl(torneoActual);
@@ -171,7 +171,7 @@ export default function PortalTorneoDinamico() {
     }
     return result;
   }, { home: 0, away: 0, homePenalties: null as number | null, awayPenalties: null as number | null }) : null;
-  const finalTieneGanador = resultadoFinal
+  const finalTieneGanador = resultadoFinal && finalizadosFinal.length === Math.max(1, Number(torneoActual?.final_legs || 1))
     ? resultadoFinal.home !== resultadoFinal.away || (resultadoFinal.homePenalties !== null && resultadoFinal.homePenalties !== resultadoFinal.awayPenalties)
     : false;
   const campeonEsLocal = resultadoFinal
@@ -199,7 +199,7 @@ export default function PortalTorneoDinamico() {
       "Multipagos San Sebastián",
     ];
 
-  if (isFinalized) {
+  if (isArchived) {
     return (
       <>
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
