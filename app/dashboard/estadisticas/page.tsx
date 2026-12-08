@@ -6,6 +6,7 @@ import { calculateStandings, getSuspensionInfoForMatch, isGroupStageMatch, norma
 import { calculateTournamentHonors } from "@/lib/tournamentHonors";
 import { TournamentHonors } from "@/components/TournamentHonors";
 import { isShowcaseTournament } from "@/lib/demoTournament";
+import { readAllRows } from "@/lib/readAllRows";
 import { capturePoster, downloadPosterCanvas } from "@/lib/posterExport";
 import { clearActiveTournament, getAccessibleTournament } from "@/lib/tenantAccess";
 
@@ -87,9 +88,10 @@ export default function EstadisticasPage() {
       const matchIds = matches?.map(m => m.id) || [];
       let events: any[] = [];
       if (matchIds.length > 0) {
-        const { data: eventsData } = await supabase.from("match_events")
+        const { data: eventsData, error } = await readAllRows((from, to) => supabase.from("match_events")
           .select("*, players(id, full_name), teams(name)")
-          .in("match_id", matchIds);
+          .in("match_id", matchIds).order("id").range(from, to));
+        if (error) throw error;
         if (eventsData) events = eventsData;
       }
 

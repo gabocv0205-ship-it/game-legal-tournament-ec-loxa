@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase";
 import { getSuspendedPlayerIdsForMatch, normalizeTournamentConfig } from "@/lib/tournamentEngine";
 import { clearActiveTournament, getAccessibleTournament } from "@/lib/tenantAccess";
 import { subscribeToTournamentDashboard } from "@/lib/tournamentRealtime";
+import { readAllRows } from "@/lib/readAllRows";
 
 export function useTournamentData() {
   const subscriberId = useId();
@@ -45,7 +46,7 @@ export function useTournamentData() {
         supabase.from("players").select("*, teams(name, shield_url)").eq("tournament_id", activeId),
         supabase.from("teams").select("*, payments(amount)").eq("tournament_id", activeId),
         supabase.from("matches").select("*, home:home_team_id(name, shield_url), away:away_team_id(name, shield_url)").eq("tournament_id", activeId),
-        supabase.from("financial_ledger").select("team_id, entry_type, amount").eq("tournament_id", activeId),
+        readAllRows((from, to) => supabase.from("financial_ledger").select("team_id, entry_type, amount").eq("tournament_id", activeId).order("id").range(from, to)),
       ]);
 
       const players = playersRes.data || [];
@@ -54,8 +55,10 @@ export function useTournamentData() {
       const finished = matches.filter((match: any) => match.status === "finished");
       const matchIds = finished.map((match: any) => match.id);
       const eventsRes = matchIds.length
-        ? await supabase.from("match_events").select("match_id, player_id, team_id, event_type").in("match_id", matchIds)
-        : { data: [] as any[] };
+        ? await readAllRows((from, to) => supabase.from("match_events").select("match_id, player_id, team_id, event_type").in("match_id", matchIds).order("id").range(from, to))
+        : { data: [] as any[], error: null };
+      if (eventsRes.error) throw eventsRes.error;
+      if (ledgerRes.error) throw ledgerRes.error;
       const events = eventsRes.data || [];
       const rules = normalizeTournamentConfig(tournament || {});
       const upcoming = matches

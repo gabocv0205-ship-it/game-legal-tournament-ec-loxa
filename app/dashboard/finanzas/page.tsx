@@ -4,6 +4,7 @@ import Image from "next/image";
 import { supabase } from "@/lib/supabase";
 import { clearActiveTournament, getAccessibleTournament } from "@/lib/tenantAccess";
 import { FinanceExportRow, exportFinanceCsv, exportFinancePdf, exportFinanceXlsx } from "@/lib/exportUtils";
+import { readAllRows } from "@/lib/readAllRows";
 
 const Icon = ({ path, size = 20, className = "" }: any) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d={path} /></svg>
@@ -84,7 +85,8 @@ export default function LibroMayorFinanzas() {
 
       // 2. Traer Equipos y sus Pagos
       const { data: teams } = await supabase.from("teams").select("*, payments(*)").eq("tournament_id", activeId);
-      const { data: ledger } = await supabase.from("financial_ledger").select("*").eq("tournament_id", activeId).order("created_at", { ascending: false });
+      const { data: ledger, error: ledgerError } = await readAllRows((from, to) => supabase.from("financial_ledger").select("*").eq("tournament_id", activeId).order("created_at", { ascending: false }).order("id").range(from, to));
+      if (ledgerError) throw ledgerError;
       setHistorialLibro(ledger || []);
       const { data: operationalData, error: operationalError } = await supabase
         .from("tournament_operating_transactions")
@@ -104,7 +106,8 @@ export default function LibroMayorFinanzas() {
       // 4. Traer Eventos (Tarjetas) de los partidos finalizados
       let matchEvents: any[] = [];
       if (matchIds.length > 0) {
-        const { data: events } = await supabase.from("match_events").select("*").in("match_id", matchIds);
+        const { data: events, error } = await readAllRows((from, to) => supabase.from("match_events").select("*").in("match_id", matchIds).in("event_type", ["amarilla", "roja"]).order("id").range(from, to));
+        if (error) throw error;
         matchEvents = events || [];
       }
 

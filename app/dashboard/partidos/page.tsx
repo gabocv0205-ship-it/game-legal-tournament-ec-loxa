@@ -9,6 +9,7 @@ import { calculateStandings, createDrawKnockoutFixtures, createGroupSequenceKnoc
 import { offlineStore } from "@/lib/offlineStore"; // <-- IMPORTACIÓN DEL MODO OFFLINE
 
 import { clearActiveTournament, getAccessibleTournament } from "@/lib/tenantAccess";
+import { readAllRows } from "@/lib/readAllRows";
 
 type JornadaWindow = {
   day: string;
@@ -728,9 +729,10 @@ export default function PartidosPage() {
       ? ((await supabase.from("players").select("id, cedula, full_name, team_id").in("team_id", [partido.home_team_id, partido.away_team_id]).order("full_name")).data || [])
       : (playersAdvanced.data || []);
     const idsPartidos = partidos.map(p => p.id);
-    const { data: cardEvents } = idsPartidos.length
-      ? await supabase.from("match_events").select("match_id, player_id, team_id, event_type").in("match_id", idsPartidos).in("event_type", ["amarilla", "roja"])
-      : { data: [] as any[] };
+    const { data: cardEvents, error: cardError } = idsPartidos.length
+      ? await readAllRows((from, to) => supabase.from("match_events").select("match_id, player_id, team_id, event_type").in("match_id", idsPartidos).in("event_type", ["amarilla", "roja"]).order("id").range(from, to))
+      : { data: [] as any[], error: null };
+    if (cardError) throw cardError;
     const suspensionInfo = getSuspensionInfoForMatch(cardEvents || [], partidos, configuracion, partido);
     const suspendidos = new Set(suspensionInfo.keys());
     const bloqueadoManual = (player: any) => ["suspended", "expelled", "ineligible"].includes(String(player.eligibility_status || "active"));
